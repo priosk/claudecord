@@ -47,5 +47,51 @@ struct AlbumPickerView: View {
             await library.loadAlbums()
             isLoaded = true
         }
+        #if DEBUG && targetEnvironment(simulator)
+        .safeAreaInset(edge: .bottom) { SampleAlbumButton { dismiss() } }
+        #endif
     }
 }
+
+#if DEBUG && targetEnvironment(simulator)
+/// 시뮬레이터에서만 보이는 버튼. 샘플 앨범을 만들고 바로 선택한다.
+private struct SampleAlbumButton: View {
+    @Environment(PhotoLibrary.self) private var library
+    @State private var isWorking = false
+    @State private var errorText: String?
+    let onDone: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if let errorText {
+                Text(errorText).font(.footnote).foregroundStyle(.red)
+            }
+            Button {
+                Task { await create() }
+            } label: {
+                if isWorking {
+                    ProgressView("샘플 사진을 만드는 중…")
+                } else {
+                    Text("샘플 사진 넣기 (시뮬레이터 전용)")
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(isWorking)
+        }
+        .padding()
+    }
+
+    private func create() async {
+        isWorking = true
+        errorText = nil
+        defer { isWorking = false }
+        do {
+            let id = try await Task.detached { try await SampleAlbum.create() }.value
+            await library.selectAlbum(id)
+            onDone()
+        } catch {
+            errorText = "샘플을 만들지 못했어요: \(error.localizedDescription)"
+        }
+    }
+}
+#endif
